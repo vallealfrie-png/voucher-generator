@@ -10,18 +10,18 @@
   <style>
     :root {
       --bg-url: url("https://i.imgur.com/L9UmhBl.png");
-      /* Percentage coordinates relative to 2:1 voucher card */
+      /* Percentage coordinates & proportional font sizes (cqw = % of voucher width) */
       --recipient-top: 67%;
       --recipient-left: 40%;
-      --recipient-size: 1.20rem;
+      --recipient-size: 1.75cqw;
 
       --date-top: 78.5%;
       --date-left: 77%;
-      --date-size: 1.05rem;
+      --date-size: 1.45cqw;
 
       --control-top: 84.5%;
       --control-left: 77%;
-      --control-size: 1.05rem;
+      --control-size: 1.45cqw;
 
       /* Enlarged QR code centered in the right-hand QR box */
       --qr-top: 46.5%;
@@ -39,6 +39,7 @@
       position: relative;
       width: 100%;
       aspect-ratio: 2 / 1;
+      container-type: inline-size;
       background-image: var(--bg-url);
       background-size: 100% 100%;
       background-repeat: no-repeat;
@@ -59,9 +60,8 @@
       font-size: var(--recipient-size);
       line-height: 1.1;
       white-space: nowrap;
-      max-width: 38%;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      width: 39%;
+      overflow: visible;
     }
 
     .field-date {
@@ -135,7 +135,6 @@
         padding: 0 !important;
       }
 
-      /* Block layout ensures Chrome/Edge respect nth-child page breaks reliably on all pages */
       #vouchersContainer {
         display: block !important;
         margin: 0 !important;
@@ -260,9 +259,9 @@
       <!-- Alignment Fine-Tuner -->
       <details class="bg-neutral-950 border border-neutral-800 rounded-lg p-3">
         <summary class="cursor-pointer text-xs font-semibold text-neutral-300">
-          Fine-Tune Field Alignment (%)
+          Fine-Tune Field Alignment &amp; Font Scale
         </summary>
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-3 text-xs">
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-3 mt-3 text-xs">
           <div>
             <label class="text-neutral-400 block">Doctor Name Top %</label>
             <input id="adjRecipientTop" type="number" step="0.5" value="67" class="w-full mt-1 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
@@ -272,19 +271,23 @@
             <input id="adjRecipientLeft" type="number" step="0.5" value="40" class="w-full mt-1 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
           </div>
           <div>
-            <label class="text-neutral-400 block">Date / Voucher Code Left %</label>
+            <label class="text-neutral-400 block">Name Font (cqw)</label>
+            <input id="adjRecipientSize" type="number" step="0.05" value="1.75" class="w-full mt-1 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
+          </div>
+          <div>
+            <label class="text-neutral-400 block">Date / Code Left %</label>
             <input id="adjMetaLeft" type="number" step="0.5" value="77" class="w-full mt-1 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
           </div>
           <div>
             <label class="text-neutral-400 block">QR Top % / Left %</label>
             <div class="flex gap-1 mt-1">
-              <input id="adjQrTop" type="number" step="0.5" value="44.5" class="w-1/2 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
+              <input id="adjQrTop" type="number" step="0.5" value="46.5" class="w-1/2 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
               <input id="adjQrLeft" type="number" step="0.5" value="86.1" class="w-1/2 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
             </div>
           </div>
           <div>
             <label class="text-neutral-400 block">QR Size %</label>
-            <input id="adjQrSize" type="number" step="0.2" value="11.4" class="w-full mt-1 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
+            <input id="adjQrSize" type="number" step="0.1" value="11.9" class="w-full mt-1 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
           </div>
         </div>
       </details>
@@ -307,7 +310,6 @@
     const statusMsg = document.getElementById("statusMsg");
     const defaultDateInput = document.getElementById("defaultDateInput");
 
-    // Set default date to today (e.g., Dec 15, 2026)
     defaultDateInput.value = new Date().toLocaleDateString("en-US", {
       month: "short",
       day: "2-digit",
@@ -392,6 +394,22 @@
       return `${base}${encodeURIComponent(voucherCode || "")}`;
     }
 
+    // Automatically shrinks individual long names so they never overflow the pill box
+    function fitRecipientNames() {
+      const baseCqw = parseFloat(document.getElementById("adjRecipientSize").value) || 1.75;
+      document.querySelectorAll(".voucher-card").forEach(card => {
+        const el = card.querySelector(".field-recipient");
+        if (!el) return;
+        el.style.fontSize = `${baseCqw}cqw`;
+        const maxAllowedWidth = card.clientWidth * 0.39; // matches pill line width
+        if (el.scrollWidth > maxAllowedWidth && el.scrollWidth > 0) {
+          const ratio = maxAllowedWidth / el.scrollWidth;
+          const scaledCqw = Math.max(1.05, +(baseCqw * ratio).toFixed(3));
+          el.style.fontSize = `${scaledCqw}cqw`;
+        }
+      });
+    }
+
     function renderVouchers() {
       container.innerHTML = "";
       const bgUrl = document.getElementById("bgUrlInput").value.trim();
@@ -444,6 +462,7 @@
         });
       });
 
+      requestAnimationFrame(fitRecipientNames);
       return filtered.length;
     }
 
@@ -494,12 +513,14 @@
     function applyAlignment() {
       document.documentElement.style.setProperty("--recipient-top", `${document.getElementById("adjRecipientTop").value}%`);
       document.documentElement.style.setProperty("--recipient-left", `${document.getElementById("adjRecipientLeft").value}%`);
+      document.documentElement.style.setProperty("--recipient-size", `${document.getElementById("adjRecipientSize").value}cqw`);
       const mLeft = document.getElementById("adjMetaLeft").value;
       document.documentElement.style.setProperty("--date-left", `${mLeft}%`);
       document.documentElement.style.setProperty("--control-left", `${mLeft}%`);
       document.documentElement.style.setProperty("--qr-top", `${document.getElementById("adjQrTop").value}%`);
       document.documentElement.style.setProperty("--qr-left", `${document.getElementById("adjQrLeft").value}%`);
       document.documentElement.style.setProperty("--qr-size", `${document.getElementById("adjQrSize").value}%`);
+      fitRecipientNames();
     }
 
     document.getElementById("loadSheetBtn").addEventListener("click", loadFromGoogleSheet);
@@ -513,9 +534,12 @@
       document.getElementById(id).addEventListener("input", renderVouchers);
     });
 
-    ["adjRecipientTop", "adjRecipientLeft", "adjMetaLeft", "adjQrTop", "adjQrLeft", "adjQrSize"].forEach(id => {
+    ["adjRecipientTop", "adjRecipientLeft", "adjRecipientSize", "adjMetaLeft", "adjQrTop", "adjQrLeft", "adjQrSize"].forEach(id => {
       document.getElementById(id).addEventListener("input", applyAlignment);
     });
+
+    window.addEventListener("resize", fitRecipientNames);
+    window.addEventListener("beforeprint", fitRecipientNames);
 
     // Auto-load on page open
     loadFromGoogleSheet();
