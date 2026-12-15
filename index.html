@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PHMC - Daisee's Bakeshop Voucher Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg-url: url("https://i.imgur.com/L9UmhBl.png");
+      /* Default percentage coordinates relative to 2:1 voucher card */
+      --recipient-top: 64.5%;
+      --recipient-left: 44%;
+      --recipient-size: 1.35rem;
+
+      --date-top: 76.5%;
+      --date-left: 77%;
+      --date-size: 1.05rem;
+
+      --control-top: 83.5%;
+      --control-left: 77%;
+      --control-size: 1.05rem;
+
+      --qr-top: 47.5%;
+      --qr-left: 87.2%;
+      --qr-size: 9.2%;
+    }
+
+    body {
+      background-color: #0b0f0d;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .voucher-card {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2 / 1;
+      background-image: var(--bg-url);
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+      background-position: center;
+      overflow: hidden;
+      border-radius: 8px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      user-select: none;
+    }
+
+    .field-recipient {
+      position: absolute;
+      top: var(--recipient-top);
+      left: var(--recipient-left);
+      transform: translateY(-50%);
+      font-weight: 700;
+      color: #1f2937;
+      font-size: var(--recipient-size);
+      line-height: 1.1;
+      white-space: nowrap;
+      max-width: 34%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .field-date {
+      position: absolute;
+      top: var(--date-top);
+      left: var(--date-left);
+      transform: translateY(-50%);
+      font-weight: 600;
+      color: #1f2937;
+      font-size: var(--date-size);
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .field-control {
+      position: absolute;
+      top: var(--control-top);
+      left: var(--control-left);
+      transform: translateY(-50%);
+      font-weight: 700;
+      color: #111827;
+      font-size: var(--control-size);
+      line-height: 1.1;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .field-qr {
+      position: absolute;
+      top: var(--qr-top);
+      left: var(--qr-left);
+      width: var(--qr-size);
+      aspect-ratio: 1 / 1;
+      background: #ffffff;
+      padding: 4px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+    }
+
+    .field-qr img,
+    .field-qr canvas {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+    }
+
+    /* Print styling */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 10mm;
+      }
+
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        margin: 0;
+        padding: 0;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      #vouchersContainer {
+        display: block !important;
+        gap: 0 !important;
+      }
+
+      .voucher-card {
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      body.layout-1-per-page .voucher-card {
+        width: 100%;
+        page-break-after: always;
+        break-after: page;
+      }
+
+      body.layout-1-per-page .voucher-card:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+
+      body.layout-3-per-page #vouchersContainer {
+        display: flex !important;
+        flex-direction: column;
+        gap: 8mm !important;
+      }
+
+      body.layout-3-per-page .voucher-card {
+        width: 100%;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+
+      body.layout-3-per-page .voucher-card:nth-child(3n) {
+        page-break-after: always;
+        break-after: page;
+      }
+
+      body.layout-3-per-page .voucher-card:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 layout-1-per-page">
+  <div class="max-w-6xl mx-auto space-y-6">
+    <!-- Control Panel -->
+    <section class="no-print bg-neutral-900 border border-neutral-800 rounded-xl p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-bold text-emerald-400">Complimentary Cake Voucher Generator</h1>
+          <p class="text-xs text-neutral-400">Perpetual Help Medical Center - Las Piñas &times; Daisee's Bakeshop</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="loadSheetBtn" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">
+            Load from Google Sheet
+          </button>
+          <button onclick="window.print()" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 text-sm font-bold transition">
+            Print / Save PDF
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <div class="md:col-span-2">
+          <label class="block text-xs text-neutral-400 mb-1">Google Sheet ID</label>
+          <input id="sheetId" type="text" value="1IsCQTqYiOpfj0k3JAMtIfbKk796xpajuQpUWpf6IZDI"
+            class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm text-neutral-200" />
+        </div>
+        <div>
+          <label class="block text-xs text-neutral-400 mb-1">Sheet / Tab Name (optional)</label>
+          <input id="sheetTab" type="text" placeholder="e.g. Vouchers or Sheet1"
+            class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm text-neutral-200" />
+        </div>
+        <div>
+          <label class="block text-xs text-neutral-400 mb-1">Print Layout</label>
+          <select id="printLayout" class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm text-neutral-200">
+            <option value="layout-1-per-page" selected>1 Voucher per Page</option>
+            <option value="layout-3-per-page">3 Vouchers per Page</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-xs text-neutral-400 mb-1">Background Image URL</label>
+          <input id="bgUrlInput" type="text" value="https://i.imgur.com/L9UmhBl.png"
+            class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm text-neutral-200" />
+        </div>
+        <div>
+          <label class="block text-xs text-neutral-400 mb-1">QR Webhook Prefix (appends encoded ID)</label>
+          <input id="webhookPrefix" type="text" value="https://hook.eu1.make.com/6131o26va636x0cqnapk9pes1nxwt5zf?id="
+            class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm text-neutral-200" />
+        </div>
+        <div>
+          <label class="block text-xs text-neutral-400 mb-1">QR ID Source</label>
+          <select id="qrIdSource" class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm text-neutral-200">
+            <option value="qrValue" selected>QR / ID Column (or Control No. fallback)</option>
+            <option value="controlNo">Control No. Column</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Alignment Fine-Tuner -->
+      <details class="bg-neutral-950 border border-neutral-800 rounded-lg p-3">
+        <summary class="cursor-pointer text-xs font-semibold text-neutral-300">
+          Fine-Tune Field Alignment (%)
+        </summary>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-xs">
+          <div>
+            <label class="text-neutral-400 block">Recipient Top %</label>
+            <input id="adjRecipientTop" type="number" step="0.5" value="64.5" class="w-full mt-1 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
+          </div>
+          <div>
+            <label class="text-neutral-400 block">Recipient Left %</label>
+            <input id="adjRecipientLeft" type="number" step="0.5" value="44" class="w-full mt-1 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
+          </div>
+          <div>
+            <label class="text-neutral-400 block">Date / Control Left %</label>
+            <input id="adjMetaLeft" type="number" step="0.5" value="77" class="w-full mt-1 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
+          </div>
+          <div>
+            <label class="text-neutral-400 block">QR Top % / Left %</label>
+            <div class="flex gap-1 mt-1">
+              <input id="adjQrTop" type="number" step="0.5" value="47.5" class="w-1/2 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
+              <input id="adjQrLeft" type="number" step="0.5" value="87.2" class="w-1/2 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <div id="statusMsg" class="text-xs text-neutral-400">
+        Ready. QR codes encode <code class="text-emerald-300">webhookPrefix + encodeURIComponent(id)</code> matching your Google Sheets formula.
+      </div>
+    </section>
+
+    <!-- Rendered Vouchers -->
+    <main id="vouchersContainer" class="space-y-6"></main>
+  </div>
+
+  <script>
+    const SAMPLE_ROWS = [
+      { recipient: "Maria Clara Santos", dateIssued: "2026-12-15", controlNo: "PHMC-CAKE-0001", qrId: "PHMC-CAKE-0001" },
+      { recipient: "Juan Miguel Dela Cruz", dateIssued: "2026-12-15", control
