@@ -23,9 +23,10 @@
       --control-left: 77%;
       --control-size: 1.05rem;
 
-      --qr-top: 47.5%;
-      --qr-left: 87.2%;
-      --qr-size: 9.2%;
+      /* Enlarged QR code centered in the right-hand QR box */
+      --qr-top: 44.5%;
+      --qr-left: 86.1%;
+      --qr-size: 11.4%;
     }
 
     body {
@@ -58,7 +59,7 @@
       font-size: var(--recipient-size);
       line-height: 1.1;
       white-space: nowrap;
-      max-width: 34%;
+      max-width: 38%;
       overflow: hidden;
       text-overflow: ellipsis;
     }
@@ -95,7 +96,7 @@
       width: var(--qr-size);
       aspect-ratio: 1 / 1;
       background: #ffffff;
-      padding: 4px;
+      padding: 2px;
       border-radius: 6px;
       display: flex;
       align-items: center;
@@ -116,65 +117,79 @@
         margin: 10mm;
       }
 
-      body {
+      html, body {
         background: #ffffff !important;
         color: #000000 !important;
-        margin: 0;
-        padding: 0;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100%;
       }
 
       .no-print {
         display: none !important;
       }
 
+      .max-w-6xl {
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      /* Block layout ensures Chrome/Edge respect nth-child page breaks reliably on all pages */
       #vouchersContainer {
         display: block !important;
-        gap: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
       }
 
       .voucher-card {
+        display: block !important;
         box-shadow: none !important;
         border-radius: 0 !important;
+        margin-top: 0 !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
 
+      /* 1 Voucher per Page */
       body.layout-1-per-page .voucher-card {
         width: 100%;
-        page-break-after: always;
-        break-after: page;
+        margin-bottom: 0 !important;
+        page-break-after: always !important;
+        break-after: page !important;
       }
 
       body.layout-1-per-page .voucher-card:last-child {
-        page-break-after: auto;
-        break-after: auto;
+        page-break-after: auto !important;
+        break-after: auto !important;
       }
 
-      body.layout-3-per-page #vouchersContainer {
-        display: flex !important;
-        flex-direction: column;
-        gap: 8mm !important;
-      }
-
-      body.layout-3-per-page .voucher-card {
+      /* 2 Vouchers per Page (Page 1 and all succeeding pages) */
+      body.layout-2-per-page .voucher-card {
         width: 100%;
-        page-break-inside: avoid;
-        break-inside: avoid;
+        height: auto;
+        margin-bottom: 12mm !important;
+        page-break-after: auto !important;
+        break-after: auto !important;
       }
 
-      body.layout-3-per-page .voucher-card:nth-child(3n) {
-        page-break-after: always;
-        break-after: page;
+      body.layout-2-per-page .voucher-card:nth-child(2n) {
+        margin-bottom: 0 !important;
+        page-break-after: always !important;
+        break-after: page !important;
       }
 
-      body.layout-3-per-page .voucher-card:last-child {
-        page-break-after: auto;
-        break-after: auto;
+      body.layout-2-per-page .voucher-card:last-child {
+        margin-bottom: 0 !important;
+        page-break-after: auto !important;
+        break-after: auto !important;
       }
     }
   </style>
 </head>
-<body class="min-h-screen p-4 md:p-8 layout-1-per-page">
+<body class="min-h-screen p-4 md:p-8 layout-2-per-page">
   <div class="max-w-6xl mx-auto space-y-6">
     <!-- Control Panel -->
     <section class="no-print bg-neutral-900 border border-neutral-800 rounded-xl p-5 space-y-4">
@@ -216,8 +231,8 @@
         <div class="md:col-span-3">
           <label class="block text-xs text-neutral-400 mb-1">Print Layout</label>
           <select id="printLayout" class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm text-neutral-200">
-            <option value="layout-1-per-page" selected>1 Voucher per Page</option>
-            <option value="layout-3-per-page">3 Vouchers per Page</option>
+            <option value="layout-2-per-page" selected>2 Vouchers per Page</option>
+            <option value="layout-1-per-page">1 Voucher per Page</option>
           </select>
         </div>
       </div>
@@ -247,14 +262,14 @@
         <summary class="cursor-pointer text-xs font-semibold text-neutral-300">
           Fine-Tune Field Alignment (%)
         </summary>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-xs">
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-3 text-xs">
           <div>
             <label class="text-neutral-400 block">Doctor Name Top %</label>
-            <input id="adjRecipientTop" type="number" step="0.5" value="64.5" class="w-full mt-1 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
+            <input id="adjRecipientTop" type="number" step="0.5" value="67" class="w-full mt-1 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
           </div>
           <div>
             <label class="text-neutral-400 block">Doctor Name Left %</label>
-            <input id="adjRecipientLeft" type="number" step="0.5" value="44" class="w-full mt-1 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
+            <input id="adjRecipientLeft" type="number" step="0.5" value="40" class="w-full mt-1 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
           </div>
           <div>
             <label class="text-neutral-400 block">Date / Voucher Code Left %</label>
@@ -263,9 +278,13 @@
           <div>
             <label class="text-neutral-400 block">QR Top % / Left %</label>
             <div class="flex gap-1 mt-1">
-              <input id="adjQrTop" type="number" step="0.5" value="47.5" class="w-1/2 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
-              <input id="adjQrLeft" type="number" step="0.5" value="87.2" class="w-1/2 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
+              <input id="adjQrTop" type="number" step="0.5" value="44.5" class="w-1/2 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
+              <input id="adjQrLeft" type="number" step="0.5" value="86.1" class="w-1/2 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
             </div>
+          </div>
+          <div>
+            <label class="text-neutral-400 block">QR Size %</label>
+            <input id="adjQrSize" type="number" step="0.2" value="11.4" class="w-full mt-1 px-2 py-1 rounded bg-neutral-900 border border-neutral-700" />
           </div>
         </div>
       </details>
@@ -419,8 +438,8 @@
 
         new QRCode(qrTarget, {
           text: buildWebhookUrl(rec.voucherCode),
-          width: 240,
-          height: 240,
+          width: 300,
+          height: 300,
           correctLevel: QRCode.CorrectLevel.M
         });
       });
@@ -437,7 +456,6 @@
       }
 
       let url = rawInput;
-      // If user pasted a standard /edit Google Sheet URL or Sheet ID, convert to gviz CSV endpoint
       if (!rawInput.includes("output=csv") && !rawInput.includes("tqx=out:csv")) {
         const sheetId = extractSheetId(rawInput);
         const tabParam = tab ? `&sheet=${encodeURIComponent(tab)}` : "";
@@ -450,7 +468,6 @@
         if (!res.ok) throw new Error(`HTTP ${res.status} (${url})`);
         const csvText = await res.text();
 
-        // Catch HTML login page redirect if sheet is still restricted
         if (csvText.trim().startsWith("<!DOCTYPE html") || csvText.includes("accounts.google.com")) {
           throw new Error("Sheet is still Restricted. Set General Access to 'Anyone with the link' (Viewer).");
         }
@@ -482,11 +499,12 @@
       document.documentElement.style.setProperty("--control-left", `${mLeft}%`);
       document.documentElement.style.setProperty("--qr-top", `${document.getElementById("adjQrTop").value}%`);
       document.documentElement.style.setProperty("--qr-left", `${document.getElementById("adjQrLeft").value}%`);
+      document.documentElement.style.setProperty("--qr-size", `${document.getElementById("adjQrSize").value}%`);
     }
 
     document.getElementById("loadSheetBtn").addEventListener("click", loadFromGoogleSheet);
     document.getElementById("printLayout").addEventListener("change", (e) => {
-      document.body.classList.remove("layout-1-per-page", "layout-3-per-page");
+      document.body.classList.remove("layout-1-per-page", "layout-2-per-page");
       document.body.classList.add(e.target.value);
     });
 
@@ -495,7 +513,7 @@
       document.getElementById(id).addEventListener("input", renderVouchers);
     });
 
-    ["adjRecipientTop", "adjRecipientLeft", "adjMetaLeft", "adjQrTop", "adjQrLeft"].forEach(id => {
+    ["adjRecipientTop", "adjRecipientLeft", "adjMetaLeft", "adjQrTop", "adjQrLeft", "adjQrSize"].forEach(id => {
       document.getElementById(id).addEventListener("input", applyAlignment);
     });
 
