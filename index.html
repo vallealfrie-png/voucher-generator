@@ -120,7 +120,7 @@
     @media print {
       @page {
         size: A4 portrait;
-        margin: 10mm;
+        margin: 8mm 10mm;
       }
 
       html, body {
@@ -179,7 +179,7 @@
         break-after: auto !important;
       }
 
-      /* 2 Vouchers per Page (Page 1 and all succeeding pages) */
+      /* 2 Vouchers per Page */
       body.layout-2-per-page .voucher-wrapper {
         width: 100%;
         height: auto;
@@ -199,10 +199,38 @@
         page-break-after: auto !important;
         break-after: auto !important;
       }
+
+      /* 3 Vouchers per Page (A4 Portrait: 3 x ~81mm + gaps fits within ~281mm printable height) */
+      body.layout-3-per-page .voucher-wrapper {
+        width: 162mm;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        margin-bottom: 7mm !important;
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+
+      body.layout-3-per-page .voucher-wrapper .voucher-card {
+        width: 162mm;
+        height: 81mm;
+        aspect-ratio: auto;
+      }
+
+      body.layout-3-per-page .voucher-wrapper:nth-child(3n) {
+        margin-bottom: 0 !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+
+      body.layout-3-per-page .voucher-wrapper:last-child {
+        margin-bottom: 0 !important;
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
     }
   </style>
 </head>
-<body class="min-h-screen p-4 md:p-8 layout-2-per-page">
+<body class="min-h-screen p-4 md:p-8 layout-3-per-page">
   <div class="max-w-6xl mx-auto space-y-6">
     <!-- Control Panel -->
     <section class="no-print bg-neutral-900 border border-neutral-800 rounded-xl p-5 space-y-4">
@@ -249,7 +277,8 @@
         <div class="md:col-span-3">
           <label class="block text-xs text-neutral-400 mb-1">Print Layout</label>
           <select id="printLayout" class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm text-neutral-200">
-            <option value="layout-2-per-page" selected>2 Vouchers per Page</option>
+            <option value="layout-3-per-page" selected>3 Vouchers per Page</option>
+            <option value="layout-2-per-page">2 Vouchers per Page</option>
             <option value="layout-1-per-page">1 Voucher per Page</option>
           </select>
         </div>
@@ -589,7 +618,6 @@
       return filtered.length;
     }
 
-    // Pure HTML5 Canvas export so alignment & font scaling match the live card accurately
     async function captureVoucherBase64(cardElement) {
       const width = 2000;
       const height = 1000;
@@ -791,8 +819,9 @@
     document.getElementById("loadSheetBtn").addEventListener("click", loadFromGoogleSheet);
     document.getElementById("sendAllMakeBtn").addEventListener("click", triggerAllPendingMakeEmails);
     document.getElementById("printLayout").addEventListener("change", (e) => {
-      document.body.classList.remove("layout-1-per-page", "layout-2-per-page");
+      document.body.classList.remove("layout-1-per-page", "layout-2-per-page", "layout-3-per-page");
       document.body.classList.add(e.target.value);
+      requestAnimationFrame(fitRecipientNames);
     });
 
     ["bgUrlInput", "webhookPrefix", "defaultDateInput", "statusFilter"].forEach(id => {
