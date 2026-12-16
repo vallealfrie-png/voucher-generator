@@ -7,6 +7,7 @@
   <title>PHMC - Daisee's Bakeshop Voucher Generator</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <style>
     :root {
       --bg-url: url("https://i.imgur.com/oncCQOV.png");
@@ -33,6 +34,12 @@
       background-color: #0b0f0d;
       color: #f3f4f6;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .voucher-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
     }
 
     .voucher-card {
@@ -141,6 +148,14 @@
         padding: 0 !important;
       }
 
+      .voucher-wrapper {
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+
       .voucher-card {
         display: block !important;
         box-shadow: none !important;
@@ -153,20 +168,20 @@
       }
 
       /* 1 Voucher per Page */
-      body.layout-1-per-page .voucher-card {
+      body.layout-1-per-page .voucher-wrapper {
         width: 100%;
         margin-bottom: 0 !important;
         page-break-after: always !important;
         break-after: page !important;
       }
 
-      body.layout-1-per-page .voucher-card:last-child {
+      body.layout-1-per-page .voucher-wrapper:last-child {
         page-break-after: auto !important;
         break-after: auto !important;
       }
 
       /* 2 Vouchers per Page (Page 1 and all succeeding pages) */
-      body.layout-2-per-page .voucher-card {
+      body.layout-2-per-page .voucher-wrapper {
         width: 100%;
         height: auto;
         margin-bottom: 12mm !important;
@@ -174,13 +189,13 @@
         break-after: auto !important;
       }
 
-      body.layout-2-per-page .voucher-card:nth-child(2n) {
+      body.layout-2-per-page .voucher-wrapper:nth-child(2n) {
         margin-bottom: 0 !important;
         page-break-after: always !important;
         break-after: page !important;
       }
 
-      body.layout-2-per-page .voucher-card:last-child {
+      body.layout-2-per-page .voucher-wrapper:last-child {
         margin-bottom: 0 !important;
         page-break-after: auto !important;
         break-after: auto !important;
@@ -194,12 +209,15 @@
     <section class="no-print bg-neutral-900 border border-neutral-800 rounded-xl p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 class="text-xl font-bold text-emerald-400">Complimentary Cake Voucher Generator</h1>
+          <h1 class="text-xl font-bold text-emerald-400">Complimentary Cake Voucher Generator &amp; Make.com Trigger</h1>
           <p class="text-xs text-neutral-400">Perpetual Help Medical Center - Las Piñas &times; Daisee's Bakeshop</p>
         </div>
-        <div class="flex items-center gap-2">
-          <button id="loadSheetBtn" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="loadSheetBtn" class="px-4 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-white text-sm font-semibold transition">
             Reload Google Sheet
+          </button>
+          <button id="sendAllMakeBtn" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition">
+            Trigger Make.com Emails (Pending)
           </button>
           <button onclick="window.print()" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 text-sm font-bold transition">
             Print / Save PDF
@@ -207,7 +225,7 @@
         </div>
       </div>
 
-      <!-- Row 1: Sheet URL, Tab Name, Status Filter, Print Layout -->
+      <!-- Row 1: Sheet URL, Tab Name, Filter, Print Layout -->
       <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
         <div class="md:col-span-5">
           <label class="block text-xs text-neutral-400 mb-1">Google Sheet URL or ID</label>
@@ -216,14 +234,16 @@
             class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm text-neutral-200" />
         </div>
         <div class="md:col-span-2">
-          <label class="block text-xs text-neutral-400 mb-1">Tab Name (optional)</label>
-          <input id="sheetTab" type="text" placeholder="Leave blank for 1st tab"
+          <label class="block text-xs text-neutral-400 mb-1">Tab Name</label>
+          <input id="sheetTab" type="text" value="Sheet1"
             class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm text-neutral-200" />
         </div>
         <div class="md:col-span-2">
-          <label class="block text-xs text-neutral-400 mb-1">Status Filter</label>
+          <label class="block text-xs text-neutral-400 mb-1">Filter Rows</label>
           <select id="statusFilter" class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm text-neutral-200">
             <option value="all" selected>All Rows</option>
+            <option value="not-emailed">Not Yet Emailed</option>
+            <option value="has-email">Has Email Address</option>
             <option value="unclaimed">Exclude Redeemed/Claimed</option>
           </select>
         </div>
@@ -236,7 +256,7 @@
         </div>
       </div>
 
-      <!-- Row 2: Default Date Issued, Background URL, Make.com Webhook -->
+      <!-- Row 2: Default Date Issued, Background URL, QR Scan Webhook -->
       <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
         <div class="md:col-span-3">
           <label class="block text-xs text-neutral-400 mb-1">Default Date Issued</label>
@@ -249,10 +269,24 @@
             class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm text-neutral-200" />
         </div>
         <div class="md:col-span-5">
-          <label class="block text-xs text-neutral-400 mb-1">Make.com Webhook Prefix (appends Voucher Code)</label>
+          <label class="block text-xs text-neutral-400 mb-1">QR Scan Webhook Prefix (appends Voucher Code)</label>
           <input id="webhookPrefix" type="text"
             value="https://hook.eu1.make.com/6131o26va636x0cqnapk9pes1nxwt5zf?id="
             class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-sm text-neutral-200" />
+        </div>
+      </div>
+
+      <!-- Row 3: Make.com Auto-Email Trigger Webhook URL -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+        <div class="md:col-span-9">
+          <label class="block text-xs text-emerald-400 font-semibold mb-1">Make.com Auto-Email Trigger Webhook URL</label>
+          <input id="emailWebhookUrl" type="text"
+            value="https://hook.eu1.make.com/hxpxkdaehubalhvv7v85ffz7cteu6pqr"
+            class="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-emerald-700/70 text-sm text-neutral-200" />
+        </div>
+        <div class="md:col-span-3 flex items-center gap-2 pb-2">
+          <input id="includeImageCheckbox" type="checkbox" checked class="w-4 h-4 accent-emerald-500" />
+          <label for="includeImageCheckbox" class="text-xs text-neutral-300">Attach rendered voucher PNG in payload</label>
         </div>
       </div>
 
@@ -300,15 +334,39 @@
   </div>
 
   <script>
+    const DEFAULT_EMAIL_WEBHOOK = "https://hook.eu1.make.com/hxpxkdaehubalhvv7v85ffz7cteu6pqr";
+
     const SAMPLE_ROWS = [
-      { voucherCode: "PHMC-CAKE-0001", doctorName: "Dr. Maria Clara Santos", status: "Active", dateIssued: "" },
-      { voucherCode: "PHMC-CAKE-0002", doctorName: "Dr. Juan Miguel Dela Cruz", status: "Active", dateIssued: "" }
+      {
+        rowNumber: 2,
+        voucherCode: "C38F1",
+        doctorName: "BAQUIRIN, JULIUS IGNACIO",
+        status: "",
+        recipientEmail: "juliusbaquiran@yahoo.com",
+        emailTimestamp: "",
+        dateIssued: ""
+      },
+      {
+        rowNumber: 3,
+        voucherCode: "5AFC6",
+        doctorName: "MERCADO, JENNIFER ANN DE CASTRO",
+        status: "",
+        recipientEmail: "jenmercadomd@yahoo.com",
+        emailTimestamp: "",
+        dateIssued: ""
+      }
     ];
 
     let allLoadedRecords = [];
     const container = document.getElementById("vouchersContainer");
     const statusMsg = document.getElementById("statusMsg");
     const defaultDateInput = document.getElementById("defaultDateInput");
+    const emailWebhookInput = document.getElementById("emailWebhookUrl");
+
+    emailWebhookInput.value = localStorage.getItem("phmc_make_email_webhook") || DEFAULT_EMAIL_WEBHOOK;
+    emailWebhookInput.addEventListener("input", () => {
+      localStorage.setItem("phmc_make_email_webhook", emailWebhookInput.value.trim());
+    });
 
     defaultDateInput.value = new Date().toLocaleDateString("en-US", {
       month: "short",
@@ -366,10 +424,10 @@
       if (!csvRows || csvRows.length < 2) return [];
       const headers = csvRows[0].map(normalizeKey);
 
-      return csvRows.slice(1).map(cols => {
+      return csvRows.slice(1).map((cols, idx) => {
         const map = {};
-        headers.forEach((h, idx) => {
-          map[h] = (cols[idx] || "").trim();
+        headers.forEach((h, colIdx) => {
+          map[h] = (cols[colIdx] || "").trim();
         });
 
         const voucherCode =
@@ -378,10 +436,22 @@
           map.doctorname || map.recipient || map.recipientname || map.doctor || map.name || "";
         const status =
           map.status || "";
+        const recipientEmail =
+          map.emailaddress || map.recipientemailadd || map.recipientemail || map.emailadd || map.email || "";
+        const emailTimestamp =
+          map.emailtimestamp || map.timestamp || map.dateofemail || map.datesent || map.sentat || "";
         const dateIssued =
           map.dateissued || map.date || map.issueddate || "";
 
-        return { voucherCode, doctorName, status, dateIssued };
+        return {
+          rowNumber: idx + 2,
+          voucherCode,
+          doctorName,
+          status,
+          recipientEmail,
+          emailTimestamp,
+          dateIssued
+        };
       }).filter(r => r.voucherCode || r.doctorName);
     }
 
@@ -394,14 +464,13 @@
       return `${base}${encodeURIComponent(voucherCode || "")}`;
     }
 
-    // Automatically shrinks individual long names so they never overflow the pill box
     function fitRecipientNames() {
       const baseCqw = parseFloat(document.getElementById("adjRecipientSize").value) || 1.75;
       document.querySelectorAll(".voucher-card").forEach(card => {
         const el = card.querySelector(".field-recipient");
         if (!el) return;
         el.style.fontSize = `${baseCqw}cqw`;
-        const maxAllowedWidth = card.clientWidth * 0.39; // matches pill line width
+        const maxAllowedWidth = card.clientWidth * 0.39;
         if (el.scrollWidth > maxAllowedWidth && el.scrollWidth > 0) {
           const ratio = maxAllowedWidth / el.scrollWidth;
           const scaledCqw = Math.max(1.05, +(baseCqw * ratio).toFixed(3));
@@ -410,25 +479,68 @@
       });
     }
 
-    function renderVouchers() {
-      container.innerHTML = "";
-      const bgUrl = document.getElementById("bgUrlInput").value.trim();
-      const fallbackDate = defaultDateInput.value.trim();
+    function getFilteredRecords() {
       const filterMode = document.getElementById("statusFilter").value;
-
-      document.documentElement.style.setProperty("--bg-url", `url("${bgUrl}")`);
-
-      const filtered = allLoadedRecords.filter(rec => {
+      return allLoadedRecords.filter(rec => {
+        if (filterMode === "not-emailed") {
+          return !rec.emailTimestamp;
+        }
+        if (filterMode === "has-email") {
+          return Boolean(rec.recipientEmail);
+        }
         if (filterMode === "unclaimed") {
           const s = (rec.status || "").toLowerCase();
           return s !== "redeemed" && s !== "claimed" && s !== "used";
         }
         return true;
       });
+    }
+
+    function renderVouchers() {
+      container.innerHTML = "";
+      const bgUrl = document.getElementById("bgUrlInput").value.trim();
+      const fallbackDate = defaultDateInput.value.trim();
+      document.documentElement.style.setProperty("--bg-url", `url("${bgUrl}")`);
+
+      const filtered = getFilteredRecords();
 
       filtered.forEach((rec, idx) => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "voucher-wrapper";
+        wrapper.dataset.rowNumber = rec.rowNumber;
+
+        const actionBar = document.createElement("div");
+        actionBar.className = "no-print flex flex-wrap items-center justify-between gap-2 bg-neutral-900/90 border border-neutral-800 px-3 py-2 rounded-lg text-xs";
+
+        const badgeHtml = rec.emailTimestamp
+          ? `<span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800">Sent: ${rec.emailTimestamp}</span>`
+          : rec.recipientEmail
+            ? `<span class="px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800">Pending Email</span>`
+            : `<span class="px-2 py-0.5 rounded bg-neutral-800 text-neutral-400 border border-neutral-700">Missing Email</span>`;
+
+        const emailLabel = rec.recipientEmail
+          ? `<span class="text-neutral-200 font-medium">${rec.recipientEmail}</span>`
+          : `<span class="text-red-400 italic">No email address</span>`;
+
+        actionBar.innerHTML = `
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-neutral-400 font-mono">Row #${rec.rowNumber}</span>
+            <span>&bull;</span>
+            <span class="text-emerald-300 font-mono font-semibold">${rec.voucherCode}</span>
+            <span>&bull;</span>
+            ${emailLabel}
+            ${badgeHtml}
+          </div>
+          <button type="button"
+            class="single-send-btn px-3 py-1 rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 text-white font-semibold transition"
+            ${!rec.recipientEmail ? "disabled" : ""}>
+            ${rec.emailTimestamp ? "Resend to Make.com" : "Send to Make.com"}
+          </button>
+        `;
+
         const card = document.createElement("div");
         card.className = "voucher-card";
+        card.id = `voucher-card-${rec.rowNumber}`;
 
         const recipientEl = document.createElement("div");
         recipientEl.className = "field-recipient";
@@ -452,7 +564,10 @@
         card.appendChild(dateEl);
         card.appendChild(controlEl);
         card.appendChild(qrWrap);
-        container.appendChild(card);
+
+        wrapper.appendChild(actionBar);
+        wrapper.appendChild(card);
+        container.appendChild(wrapper);
 
         new QRCode(qrTarget, {
           text: buildWebhookUrl(rec.voucherCode),
@@ -460,10 +575,100 @@
           height: 300,
           correctLevel: QRCode.CorrectLevel.M
         });
+
+        const btn = actionBar.querySelector(".single-send-btn");
+        btn.addEventListener("click", async () => {
+          btn.disabled = true;
+          btn.textContent = "Sending...";
+          const ok = await triggerMakeEmailForRecord(rec, card);
+          btn.textContent = ok ? "Triggered ✓" : "Failed (Retry)";
+          btn.disabled = false;
+        });
       });
 
       requestAnimationFrame(fitRecipientNames);
       return filtered.length;
+    }
+
+    async function captureVoucherBase64(cardElement) {
+      const canvas = await html2canvas(cardElement, {
+        useCORS: true,
+        allowTaint: false,
+        scale: 2,
+        backgroundColor: null
+      });
+      const dataUrl = canvas.toDataURL("image/png");
+      return dataUrl.split(",")[1];
+    }
+
+    async function triggerMakeEmailForRecord(rec, cardElement) {
+      const webhookUrl = emailWebhookInput.value.trim() || DEFAULT_EMAIL_WEBHOOK;
+      if (!rec.recipientEmail) return false;
+
+      const includeImg = document.getElementById("includeImageCheckbox").checked;
+      let voucherImageBase64 = "";
+
+      if (includeImg && cardElement) {
+        try {
+          voucherImageBase64 = await captureVoucherBase64(cardElement);
+        } catch (imgErr) {
+          console.warn("Image capture skipped (CORS on background image):", imgErr);
+        }
+      }
+
+      const payload = {
+        rowNumber: rec.rowNumber,
+        voucherCode: rec.voucherCode,
+        doctorName: rec.doctorName,
+        status: rec.status,
+        recipientEmail: rec.recipientEmail,
+        dateIssued: rec.dateIssued || defaultDateInput.value.trim(),
+        qrScanUrl: buildWebhookUrl(rec.voucherCode),
+        voucherImageBase64,
+        voucherFileName: `PHMC-Cake-Voucher-${rec.voucherCode}.png`
+      };
+
+      try {
+        const res = await fetch(webhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        rec.emailTimestamp = new Date().toLocaleString("en-US");
+        statusMsg.innerHTML = `<span class="text-emerald-400">Triggered Make.com for Row #${rec.rowNumber} (${rec.voucherCode} &rarr; ${rec.recipientEmail}).</span>`;
+        return true;
+      } catch (err) {
+        console.error(err);
+        statusMsg.innerHTML = `<span class="text-red-400">Failed triggering Row #${rec.rowNumber}: ${err.message}</span>`;
+        return false;
+      }
+    }
+
+    async function triggerAllPendingMakeEmails() {
+      const pending = getFilteredRecords().filter(r => r.recipientEmail && !r.emailTimestamp);
+      if (!pending.length) {
+        statusMsg.innerHTML = `<span class="text-amber-300">No pending rows with valid emails found.</span>`;
+        return;
+      }
+
+      const btn = document.getElementById("sendAllMakeBtn");
+      btn.disabled = true;
+      let sent = 0;
+
+      for (let i = 0; i < pending.length; i++) {
+        const rec = pending[i];
+        btn.textContent = `Sending ${i + 1} / ${pending.length}...`;
+        const cardEl = document.getElementById(`voucher-card-${rec.rowNumber}`);
+        const ok = await triggerMakeEmailForRecord(rec, cardEl);
+        if (ok) sent++;
+        await new Promise(r => setTimeout(r, 400));
+      }
+
+      btn.textContent = "Trigger Make.com Emails (Pending)";
+      btn.disabled = false;
+      renderVouchers();
+      statusMsg.innerHTML = `<span class="text-emerald-400">Finished triggering ${sent} of ${pending.length} voucher(s) to Make.com!</span>`;
     }
 
     async function loadFromGoogleSheet() {
@@ -495,13 +700,13 @@
         const records = rowsToRecords(parsed);
 
         if (!records.length) {
-          statusMsg.textContent = "Connected to sheet, but no rows matched headers (Voucher Code, Doctor Name, Status).";
+          statusMsg.textContent = "Connected to sheet, but no rows matched headers.";
           return;
         }
 
         allLoadedRecords = records;
         const shownCount = renderVouchers();
-        statusMsg.innerHTML = `<span class="text-emerald-400">Loaded ${records.length} row(s) from Google Sheet</span> (displaying ${shownCount}).`;
+        statusMsg.innerHTML = `<span class="text-emerald-400">Loaded ${records.length} row(s) from ${tab || "Sheet1"}</span> (displaying ${shownCount}).`;
       } catch (err) {
         console.error(err);
         allLoadedRecords = SAMPLE_ROWS;
@@ -524,6 +729,7 @@
     }
 
     document.getElementById("loadSheetBtn").addEventListener("click", loadFromGoogleSheet);
+    document.getElementById("sendAllMakeBtn").addEventListener("click", triggerAllPendingMakeEmails);
     document.getElementById("printLayout").addEventListener("change", (e) => {
       document.body.classList.remove("layout-1-per-page", "layout-2-per-page");
       document.body.classList.add(e.target.value);
