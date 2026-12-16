@@ -7,7 +7,6 @@
   <title>PHMC - Daisee's Bakeshop Voucher Generator</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <style>
     :root {
       --bg-url: url("https://i.imgur.com/oncCQOV.png");
@@ -590,15 +589,76 @@
       return filtered.length;
     }
 
+    // Pure HTML5 Canvas export so alignment & font scaling match the live card accurately
     async function captureVoucherBase64(cardElement) {
-      const canvas = await html2canvas(cardElement, {
-        useCORS: true,
-        allowTaint: false,
-        scale: 2,
-        backgroundColor: null
+      const width = 2000;
+      const height = 1000;
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+
+      const bgUrl = document.getElementById("bgUrlInput").value.trim();
+      const bgImg = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = bgUrl;
       });
-      const dataUrl = canvas.toDataURL("image/png");
-      return dataUrl.split(",")[1];
+      ctx.drawImage(bgImg, 0, 0, width, height);
+
+      const rTop = (parseFloat(document.getElementById("adjRecipientTop").value) || 67) / 100;
+      const rLeft = (parseFloat(document.getElementById("adjRecipientLeft").value) || 40) / 100;
+      const rCqw = parseFloat(document.getElementById("adjRecipientSize").value) || 1.75;
+      const metaLeft = (parseFloat(document.getElementById("adjMetaLeft").value) || 77) / 100;
+      const qrTop = (parseFloat(document.getElementById("adjQrTop").value) || 46.5) / 100;
+      const qrLeft = (parseFloat(document.getElementById("adjQrLeft").value) || 86.1) / 100;
+      const qrSize = (parseFloat(document.getElementById("adjQrSize").value) || 11.9) / 100;
+
+      const fontStack = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+
+      const recipientText = cardElement.querySelector(".field-recipient")?.textContent || "";
+      let recipientFontPx = width * (rCqw / 100);
+      ctx.font = `700 ${recipientFontPx}px ${fontStack}`;
+      const maxRecipientWidth = width * 0.39;
+      const measuredWidth = ctx.measureText(recipientText).width;
+      if (measuredWidth > maxRecipientWidth && measuredWidth > 0) {
+        recipientFontPx = Math.max(width * 0.0105, recipientFontPx * (maxRecipientWidth / measuredWidth));
+        ctx.font = `700 ${recipientFontPx}px ${fontStack}`;
+      }
+      ctx.fillStyle = "#1f2937";
+      ctx.fillText(recipientText, width * rLeft, height * rTop);
+
+      const dateText = cardElement.querySelector(".field-date")?.textContent || "";
+      const metaFontPx = width * 0.0145;
+      ctx.font = `600 ${metaFontPx}px ${fontStack}`;
+      ctx.fillStyle = "#1f2937";
+      ctx.fillText(dateText, width * metaLeft, height * 0.785);
+
+      const controlText = cardElement.querySelector(".field-control")?.textContent || "";
+      ctx.font = `700 ${metaFontPx}px ${fontStack}`;
+      ctx.fillStyle = "#111827";
+      ctx.fillText(controlText, width * metaLeft, height * 0.845);
+
+      const qrX = width * qrLeft;
+      const qrY = height * qrTop;
+      const qrBoxPx = width * qrSize;
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.roundRect(qrX, qrY, qrBoxPx, qrBoxPx, 12);
+      ctx.fill();
+
+      const qrSource = cardElement.querySelector(".field-qr canvas") || cardElement.querySelector(".field-qr img");
+      if (qrSource) {
+        const pad = 6;
+        ctx.drawImage(qrSource, qrX + pad, qrY + pad, qrBoxPx - pad * 2, qrBoxPx - pad * 2);
+      }
+
+      return canvas.toDataURL("image/png").split(",")[1];
     }
 
     async function triggerMakeEmailForRecord(rec, cardElement) {
